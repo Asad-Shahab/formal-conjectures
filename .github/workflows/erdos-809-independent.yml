@@ -1,0 +1,29 @@
+name: Erdős 809 independent Lean check
+on:
+  push:
+    branches: [ci/erdos-809-merge-check]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Fetch exact upstream PR merge
+        run: |
+          git init -q project
+          git -C project fetch --depth=1 https://github.com/google-deepmind/formal-conjectures.git 72c25135b422fefb88419cdcd1e2f92f157540e3
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = '72c25135b422fefb88419cdcd1e2f92f157540e3'
+          git -C project show -s --format='%H %s'
+      - name: Install elan
+        run: |
+          curl --proto '=https' -fsSL https://elan.lean-lang.org/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the patched Lean module
+        working-directory: project
+        run: |
+          lake --version
+          lake exe cache get
+          ./scripts/mk_all_formathlib.sh
+          lake --wfail build 'FormalConjectures.ErdosProblems.«809»'
